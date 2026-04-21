@@ -1,113 +1,110 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 
 function GameScreen({ myPokeSelection, pcPokeSelection }) {
-    // 1. Estados de vida y juego
-    const [myHP, setMyHP] = useState(100);
-    const [pcHP, setPcHP] = useState(100);
-    const [mensaje, setMensaje] = useState("¡Tu turno! Elige un ataque");
-    const [esperandoTurno, setEsperandoTurno] = useState(false);
+  const myPokemon = myPokeSelection[0];
+  const pcPokemon = pcPokeSelection[0];
 
-    // Obtenemos los pokemones (asumimos que vienen en el array)
-    const mio = myPokeSelection[0];
-    const pc = pcPokeSelection[0];
+  // Estados de salud
+  const [myHp, setMyHp] = useState(100);
+  const [pcHp, setPcHp] = useState(100);
+  const [mensaje, setMensaje] = useState(`¿Qué debe hacer ${myPokemon?.name}?`);
+  const [isTurnoPc, setIsTurnoPc] = useState(false);
 
-    // 2. Extraer habilidades (los primeros 4 moves)
-    const misAtaques = mio?.moves?.slice(0, 4) || [];
-    const ataquesPC = pc?.moves?.slice(0, 4) || [];
+  // Generamos daños fijos para los ataques de este combate usando useMemo
+  // Así cada botón mostrará un número que no cambia cada vez que renderiza
+  const ataquesConDanio = useMemo(() => {
+    return myPokemon?.moves?.slice(0, 4).map(move => ({
+      nombre: move.move.name,
+      danioBase: Math.floor(Math.random() * (30 - 12) + 12) // Daño entre 12 y 30
+    }));
+  }, [myPokemon]);
 
-    // 3. Lógica de Ataque
-    const ejecutarAtaque = (nombreAtaque, esMio) => {
-        if (myHP <= 0 || pcHP <= 0) return;
+  // Función de ataque del jugador
+  const handleAtaque = (ataque) => {
+    if (isTurnoPc || pcHp <= 0 || myHp <= 0) return;
 
-        // Calculamos un daño aleatorio entre 10 y 25
-        const dano = Math.floor(Math.random() * (25 - 10) + 10);
+    setPcHp((prev) => Math.max(0, prev - ataque.danioBase));
+    setMensaje(`${myPokemon?.name} usó ${ataque.nombre} e hizo ${ataque.danioBase} de daño!`);
+    setIsTurnoPc(true);
+  };
 
-        if (esMio) {
-            const nuevaVidaPC = Math.max(0, pcHP - dano);
-            setPcHP(nuevaVidaPC);
-            setMensaje(`¡${mio.name} usó ${nombreAtaque.replace('-', ' ')}! (${dano} daño)`);
-            
-            if (nuevaVidaPC > 0) {
-                setEsperandoTurno(true);
-                setTimeout(() => contraataquePC(nuevaVidaPC), 1500);
-            }
-        } else {
-            setMyHP(prev => Math.max(0, prev - dano));
-            setMensaje(`¡${pc.name} enemigo usó ${nombreAtaque.replace('-', ' ')}! (${dano} daño)`);
-            setEsperandoTurno(false);
-        }
-    };
+  // Turno de la PC (Respuesta)
+  useEffect(() => {
+    if (isTurnoPc && pcHp > 0) {
+      const timer = setTimeout(() => {
+        const danioPc = Math.floor(Math.random() * (25 - 10) + 10);
+        const movPc = pcPokemon?.moves[Math.floor(Math.random() * 4)]?.move?.name;
+        
+        setMyHp((prev) => Math.max(0, prev - danioPc));
+        setMensaje(`${pcPokemon?.name} contraatacó con ${movPc} (${danioPc} daño)`);
+        setIsTurnoPc(false);
+      }, 1200);
+      return () => clearTimeout(timer);
+    }
+  }, [isTurnoPc, pcHp, pcPokemon]);
 
-    const contraataquePC = (currentPcHP) => {
-        if (currentPcHP <= 0) return;
-        const ataqueRnd = ataquesPC[Math.floor(Math.random() * ataquesPC.length)];
-        ejecutarAtaque(ataqueRnd.move.name, false);
-    };
-
-    // 4. Revisar si alguien murió
-    useEffect(() => {
-        if (pcHP === 0) setMensaje(`✨ ¡VICTORIA! ${pc.name} ha caído.`);
-        if (myHP === 0) setMensaje(`💀 DERROTA... ${mio.name} no puede continuar.`);
-    }, [pcHP, myHP]);
-
-    return (
-        <div className="w-[440px] h-[340px] bg-[#E2F0CB] border-x-4 border-white flex flex-col items-center relative overflow-hidden">
-            
-            {/* Pantalla de Mensajes */}
-            <div className="mt-4 z-20 bg-white/90 px-4 py-2 rounded-lg shadow-sm border border-[#8DA47E] w-[80%] text-center">
-                <p className="text-[#8DA47E] font-bold text-[10px] uppercase tracking-tighter">{mensaje}</p>
-            </div>
-
-            <div className="absolute bottom-24 w-full h-24 bg-[#D1E5B3] rounded-t-[100%]" />
-
-            <div className="z-10 flex w-full items-center justify-around px-8 mt-4">
-                {/* MI POKEMON */}
-                <div className="flex flex-col items-center">
-                    <div className="w-20 h-2 bg-gray-200 rounded-full mb-2 border border-white overflow-hidden">
-                        <div className={`h-full transition-all duration-500 ${myHP > 50 ? 'bg-green-400' : 'bg-red-400'}`} style={{ width: `${myHP}%` }} />
-                    </div>
-                    <div className="bg-white/60 p-2 rounded-full shadow-sm mb-2">
-                        <img src={mio?.sprites?.front_default} alt={mio?.name} className="w-24 h-24" />
-                    </div>
-                    <p className="bg-[#FF99AA] text-white px-3 py-0.5 rounded-full font-bold capitalize text-[10px] shadow-sm">
-                        {mio?.name}
-                    </p>
-                </div>
-
-                <div className="text-[#8DA47E] font-black text-xl italic opacity-30">VS</div>
-
-                {/* PC POKEMON */}
-                <div className="flex flex-col items-center">
-                    <div className="w-20 h-2 bg-gray-200 rounded-full mb-2 border border-white overflow-hidden">
-                        <div className={`h-full transition-all duration-500 ${pcHP > 50 ? 'bg-green-400' : 'bg-red-400'}`} style={{ width: `${pcHP}%` }} />
-                    </div>
-                    <div className="bg-white/60 p-2 rounded-full shadow-sm mb-2">
-                        <img src={pc?.sprites?.front_default} alt={pc?.name} className="w-24 h-24" />
-                    </div>
-                    <p className="bg-[#C0A0D3] text-white px-3 py-0.5 rounded-full font-bold capitalize text-[10px] shadow-sm">
-                        {pc?.name}
-                    </p>
-                </div>
-            </div>
-
-            {/* PANEL DE 4 BOTONES DE ATAQUE */}
-            <div className="z-20 grid grid-cols-2 gap-2 w-full px-6 mt-auto mb-4">
-                {misAtaques.map((item, index) => (
-                    <button
-                        key={index}
-                        disabled={esperandoTurno || myHP === 0 || pcHP === 0}
-                        onClick={() => ejecutarAtaque(item.move.name, true)}
-                        className={`py-2 rounded-lg border-2 border-white text-[10px] font-bold uppercase shadow-sm transition-all
-                            ${esperandoTurno 
-                                ? 'bg-gray-300 text-gray-500 cursor-not-allowed' 
-                                : 'bg-[#C0A0D3] text-white hover:scale-105 active:scale-95'}`}
-                    >
-                        {item.move.name.replace('-', ' ')}
-                    </button>
-                ))}
-            </div>
+  return (
+    <div className="w-[500px] h-[400px] bg-[#050505] border border-[#1a1a1a] shadow-2xl flex flex-col justify-between p-4 font-mono">
+      
+      {/* HUD Enemigo */}
+      <div className="flex justify-start items-start gap-3">
+        <div className="bg-[#0a0a0a] border border-[#222] p-2 rounded-lg w-44">
+          <div className="flex justify-between items-center">
+            <p className="text-white text-[10px] uppercase">{pcPokemon?.name}</p>
+            <span className="text-[8px] text-gray-500">Lv. 50</span>
+          </div>
+          <div className="w-full h-1.5 bg-[#111] mt-1 border border-[#222]">
+            <div 
+              className={`h-full transition-all duration-500 ${pcHp > 50 ? 'bg-green-600' : pcHp > 20 ? 'bg-yellow-500' : 'bg-red-600'}`}
+              style={{ width: `${pcHp}%` }}
+            ></div>
+          </div>
         </div>
-    )
+        <img src={pcPokemon?.sprites?.front_default} className={`w-20 h-20 brightness-125 ${pcHp <= 0 ? 'grayscale opacity-20' : ''}`} alt="enemy" />
+      </div>
+
+      {/* Pantalla de Texto de Batalla */}
+      <div className="bg-[#111] border-x border-[#222] py-2 px-4 mx-2">
+        <p className="text-white text-[9px] uppercase leading-tight">
+          {pcHp <= 0 ? "¡OBJETIVO ELIMINADO!" : myHp <= 0 ? "SISTEMA CAÍDO..." : mensaje}
+        </p>
+      </div>
+
+      {/* HUD Jugador */}
+      <div className="flex justify-end items-end gap-3 mb-2">
+        <img src={myPokemon?.sprites?.back_default || myPokemon?.sprites?.front_default} className={`w-28 h-28 ${myHp <= 0 ? 'grayscale opacity-20' : ''}`} alt="player" />
+        <div className="bg-[#0a0a0a] border border-[#222] p-2 rounded-lg w-44">
+          <p className="text-white text-[10px] uppercase">{myPokemon?.name}</p>
+          <div className="w-full h-1.5 bg-[#111] mt-1 border border-[#222]">
+            <div 
+              className={`h-full transition-all duration-500 ${myHp > 50 ? 'bg-white' : 'bg-red-800'}`}
+              style={{ width: `${myHp}%` }}
+            ></div>
+          </div>
+          <p className="text-[8px] text-right text-gray-400 mt-1">SISTEMA HP: {myHp}/100</p>
+        </div>
+      </div>
+
+      {/* PANEL DE ATAQUES CON DAÑO VISIBLE */}
+      <div className="border-t border-[#222] pt-3">
+        <div className="grid grid-cols-2 gap-2">
+          {ataquesConDanio?.map((ataque, index) => (
+            <button 
+              key={index}
+              disabled={isTurnoPc || myHp <= 0 || pcHp <= 0}
+              onClick={() => handleAtaque(ataque)}
+              className="flex justify-between items-center py-2 px-3 border border-[#1a1a1a] hover:border-white/40 hover:bg-white/5 disabled:opacity-20 transition-all group"
+            >
+              <span className="text-white text-[9px] uppercase tracking-tighter">{ataque.nombre}</span>
+              <span className="text-[8px] text-gray-600 group-hover:text-red-500 font-bold">
+                DMG: {ataque.danioBase}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export default GameScreen

@@ -12,6 +12,10 @@ function App() {
   const { data, loading, error } = useFetch(url);
 
   const [pokemones, setPokemones] = useState([]);
+  const [position, setPosition] = useState(1);
+  const [myPokeSelection, setMyPokeSelection] = useState([]);
+  const [pcPokeSelection, setPcPokeSelection] = useState([]);
+
   const getListPokemones = () => {
     const list = data?.results?.filter((p) => p.url);
     const plist = list?.map((l) => fetch(l.url).then((res) => res.json()));
@@ -24,10 +28,6 @@ function App() {
     getListPokemones();
   }, [data]);
 
-  const [position, setPosition] = useState(1);
-  const [myPokeSelection, setMyPokeSelection] = useState([]);
-  const [pcPokeSelection, setPcPokeSelection] = useState([]);
-
   const handleDirection = (direction) => {
     if (direction === 'right' && position + 1 < 101) {
       setPosition((prev) => prev + 1);
@@ -35,17 +35,13 @@ function App() {
       setPosition((prev) => prev - 1);
     } else if(direction === 'down' && position + 4 < 101){
       setPosition((prev) => prev + 4);
-    }else if(direction === 'up' && position - 4 > 0){
+    } else if(direction === 'up' && position - 4 > 0){
       setPosition((prev) => prev - 4);
-    }else{
-      setPosition(1);
     }
   };
 
   function getRandomInt(min, max) {
-    const minCeiled = Math.ceil(min);
-    const maxFloored = Math.floor(max);
-    return Math.floor(Math.random() * (maxFloored - minCeiled) + minCeiled);
+    return Math.floor(Math.random() * (max - min) + min);
   }
 
   const computerSelection = () => {
@@ -61,17 +57,23 @@ function App() {
   }
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 p-4">
-      <div className="flex items-center justify-center">
+    <main className="flex flex-col items-center justify-center min-h-screen bg-[#0a0a0a] p-4 transition-colors duration-500">
+      {/* Contenedor de la Consola */}
+      <div className="flex flex-col md:flex-row items-center justify-center gap-4 bg-[#111] p-8 rounded-[3rem] border border-[#222] shadow-[0_0_50px_rgba(0,0,0,0.8)]">
+        
         <LeftControl handleDirection={handleDirection} />
         
-        {myPokeSelection.length > 0 && pcPokeSelection.length > 0 ? (
-          <GameScreen myPokeSelection={myPokeSelection} pcPokeSelection={pcPokeSelection}/>
-        ) : (
-          <Screen pokemones={pokemones} position={position} />
-        )}
+        <div className="flex flex-col items-center gap-4">
+          {myPokeSelection.length > 0 && pcPokeSelection.length > 0 ? (
+            <GameScreen 
+              myPokeSelection={myPokeSelection} 
+              pcPokeSelection={pcPokeSelection}
+            />
+          ) : (
+            <Screen pokemones={pokemones} position={position} />
+          )}
+        </div>
 
-        {/* PASAMOS LAS FUNCIONES DE ESTADO AQUÍ PARA EL BOTÓN DE RESET */}
         <RightControl 
           handleSelection={handleSelection} 
           setMyPokeSelection={setMyPokeSelection} 
@@ -79,11 +81,15 @@ function App() {
         />
       </div>
 
-      {!(myPokeSelection.length > 0 && pcPokeSelection.length > 0) && (
+      {/* Detalles fuera de la consola para no saturar la pantalla principal */}
+      {!myPokeSelection.length && (
         <PokemonDetails pokemones={pokemones} position={position} />
       )}
-    </div>
-  ); 
-} 
+      
+      {loading && <p className="mt-4 text-gray-500 font-mono animate-pulse">CARGANDO SISTEMA...</p>}
+      {error && <p className="mt-4 text-red-900 font-mono">ERROR_CRÍTICO: {error.message}</p>}
+    </main>
+  );
+}
 
 export default App;
